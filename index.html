@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contraction Timer</title>
+<meta name="claude:search" content="A contraction timer and log for labour. Tap one large round button when a contraction starts and again when it ends; the page records duration and time between contractions, shows hourly averages, a 5-1-1 pattern check and a timeline, and keeps the log saved between visits. Also known as a labour contraction counter or tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, calm, steady; nothing shouts except the one button.
+   IDEA: a midwife's tally card - one big press, a quiet ledger beneath.
+   PICTURE: a large round button with a ring that fills over one minute of the contraction.
+   COLOUR and TYPE: blush ground, rosewood dominant, peach support, deep teal accent; Fraunces + Figtree.
+   LAYOUT: button and live readout first, then pattern check, timeline, ledger. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff6f3,#1b1214);--ink:light-dark(#2b1a1e,#f6e9ea);--mute:light-dark(#7d6268,#b99ea4);
+--rose:light-dark(#9e2f4f,#e27a95);--peach:light-dark(#f6dcd3,#3a2328);--card:light-dark(#ffffff,#25191c);
+--line:light-dark(#efd9d3,#3d2a2f);--teal:light-dark(#1f6f6b,#5cc2ba);--on:light-dark(#fff,#1b1214)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1080px;margin:0 auto}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,44px)}h2{font-size:22px;margin-bottom:12px}
+.sub{color:var(--mute);margin:6px 0 0}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin-top:24px}
+.btnwrap{position:relative;width:min(340px,82vw);aspect-ratio:1;margin:0 auto}
+.btnwrap svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#go{position:absolute;inset:9%;border-radius:50%;border:0;background:var(--rose);color:var(--on);cursor:pointer;
+ font:600 26px/1.1 Figtree,sans-serif;display:grid;place-content:center;gap:6px;box-shadow:0 14px 30px -12px rgba(120,30,60,.45);transition:transform .15s}
+#go:active{transform:scale(.97)}#go:focus-visible{outline:3px solid var(--teal);outline-offset:6px}
+#go.on{background:var(--teal)}
+#go .big{font:600 clamp(44px,12vw,64px)/1 Fraunces,serif;font-variant-numeric:tabular-nums}
+#go .small{font-size:16px;font-weight:500;opacity:.9}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat b{display:block;font:600 30px/1.1 Fraunces,serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{color:var(--mute);font-size:14px}
+.since{grid-column:1/-1;background:var(--peach);border-color:transparent}
+.pattern{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.pattern li{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:13px;color:var(--on)}
+.ok .dot{background:var(--teal);border-color:var(--teal)}
+.pattern em{margin-left:auto;font-style:normal;color:var(--mute);font-size:14px;white-space:nowrap}
+.verdict{margin:12px 0 0;font-weight:600}.verdict.met{color:var(--teal)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+.fig{position:relative;min-height:120px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:14px;color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:0 10px;min-height:32px;font:500 14px Figtree,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:var(--on)}
+.x{border:0;background:none;color:var(--mute);font-size:20px;width:40px;height:40px;cursor:pointer;border-radius:8px}
+.x:hover{background:var(--peach)}
+button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.tool{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 15px Figtree,sans-serif;cursor:pointer}
+.tool.danger{color:var(--rose)}
+.empty{color:var(--mute);padding:18px 0}
+.warn{margin:16px 0 0;padding:12px 16px;border-radius:12px;background:var(--rose);color:var(--on);font-weight:500}
+#sync{color:var(--mute);font-size:14px;margin-left:auto}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px 10px 16px;display:none;gap:12px;align-items:center;z-index:5}
+#toast button{background:none;border:0;color:inherit;font:600 15px Figtree,sans-serif;text-decoration:underline;min-height:36px;cursor:pointer}
+@media(max-width:700px){.hero,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 4px}}
+@media(prefers-reduced-motion:reduce){#go{transition:none}}
+</style>
+</head>
+<body>
+<main class="band">
+ <h1>Contraction timer</h1>
+ <p class="sub">Tap when a contraction starts, tap again when it ends. Everything is saved as you go.</p>
+ <p class="warn" id="warn" hidden></p>
+
+ <section class="hero">
+  <div class="btnwrap">
+   <svg viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="100" cy="100" r="94" fill="none" stroke="var(--line)" stroke-width="7"/>
+    <circle id="ring" cx="100" cy="100" r="94" fill="none" stroke="var(--rose)" stroke-width="7" stroke-linecap="round" stroke-dasharray="590.6" stroke-dashoffset="590.6"/>
+   </svg>
+   <button id="go" type="button"><span class="small" id="goTop">Contraction</span><span class="big" id="goBig">Start</span><span class="small" id="goSub">tap when it begins</span></button>
+  </div>
+  <div class="stats">
+   <div class="stat since"><span id="sinceLbl">Since last contraction</span><b id="since">-</b></div>
+   <div class="stat"><span>Last lasted</span><b id="lastDur">-</b></div>
+   <div class="stat"><span>Last interval</span><b id="lastInt">-</b></div>
+   <div class="stat"><span>Avg length, last hour</span><b id="avgDur">-</b></div>
+   <div class="stat"><span>Avg interval, last hour</span><b id="avgInt">-</b></div>
+  </div>
+ </section>
+</main>
+
+<section class="band two">
+ <div>
+  <h2>5-1-1 pattern</h2>
+  <ul class="pattern" id="pattern"></ul>
+  <p class="verdict" id="verdict"></p>
+  <p class="sub">Follow the advice of your midwife or doctor on when to call or go in; some are told 4-1-1 or earlier.</p>
+ </div>
+ <div>
+  <h2>Last 2 hours</h2>
+  <div class="fig" id="fig"><svg id="tl"></svg></div>
+  <p class="sub">Each block is one contraction; wider means longer.</p>
+ </div>
+</section>
+
+<section class="band">
+ <h2>Log</h2>
+ <div class="scroll"><table><thead><tr><th>Started</th><th class="n">Length</th><th class="n">Interval</th><th>Intensity</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="tools">
+  <button class="tool" id="copy" type="button">Copy log</button>
+  <button class="tool danger" id="clear" type="button">Clear all</button>
+  <span id="sync">Saved in this browser</span>
+ </div>
+</section>
+<div id="toast" role="status"><span id="toastMsg"></span><button id="toastBtn" type="button"></button></div>
+
+<script>
+{
+const KEY='contraction-log.v1', $=id=>document.getElementById(id);
+let items=[], active=null, toastFn=null, toastT=0;
+try{localStorage.setItem(KEY+'.t','1');localStorage.removeItem(KEY+'.t')}catch(e){const w=document.getElementById('warn');w.textContent='This browser is blocking storage, so the log will be lost when the page closes. Turn off private mode or Shields for this site.';w.hidden=false}
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s){items=Array.isArray(s.items)?s.items:[];active=s.active||null}}catch(e){}
+
+const clean=a=>a.filter(i=>i&&typeof i.start==='number'&&typeof i.end==='number'&&i.end>=i.start)
+ .map(i=>({id:String(i.id||'c'+i.start),start:i.start,end:i.end,int:['mild','moderate','strong'].includes(i.int)?i.int:''}))
+ .sort((a,b)=>a.start-b.start);
+items=clean(items);
+
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify({items,active}))}catch(e){}
+}
+const pad=n=>String(n).padStart(2,'0');
+const dur=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<60?s+'s':Math.floor(s/60)+'m '+pad(s%60)+'s'};
+const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+':'+pad(m)+':'+pad(s%60):m+':'+pad(s%60)};
+const hm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const day=t=>new Date(t).toDateString();
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+
+function lastHour(now){
+ const w=items.filter(i=>i.start>=now-3600e3);
+ const ints=[];for(let k=1;k<w.length;k++)ints.push(w[k].start-w[k-1].start);
+ return{w,ints};
+}
+
+function tick(){
+ const now=Date.now(),go=$('go'),ring=$('ring');
+ if(active){
+  const d=now-active;
+  go.classList.add('on');$('goTop').textContent='Contraction';$('goBig').textContent=clock(d);$('goSub').textContent='tap when it ends';
+  ring.style.strokeDashoffset=590.6*(1-Math.min(d/60e3,1));ring.style.stroke='var(--teal)';
+  $('sinceLbl').textContent='Started at';$('since').textContent=hm(active);
+ }else{
+  go.classList.remove('on');$('goTop').textContent='Contraction';$('goBig').textContent='Start';$('goSub').textContent='tap when it begins';
+  ring.style.strokeDashoffset=590.6;
+  const l=items[items.length-1];
+  $('sinceLbl').textContent='Since last contraction began';$('since').textContent=l?clock(now-l.start):'-';
+ }
+}
+
+function render(){
+ const now=Date.now(),n=items.length,l=items[n-1];
+ $('lastDur').textContent=l?dur(l.end-l.start):'-';
+ $('lastInt').textContent=n>1?clock(l.start-items[n-2].start):'-';
+ const {w,ints}=lastHour(now);
+ const ad=avg(w.map(i=>i.end-i.start)),ai=avg(ints);
+ $('avgDur').textContent=ad==null?'-':dur(ad);
+ $('avgInt').textContent=ai==null?'-':clock(ai);
+ const span=w.length?now-w[0].start:0;
+ const checks=[
+  ['Every 5 minutes or less',ints.length>=2&&Math.max(...ints)<=5.5*60e3,ai==null?'no data':'avg '+clock(ai)],
+  ['Each lasting about 1 minute',w.length>=3&&ad>=55e3,ad==null?'no data':'avg '+dur(ad)],
+  ['For at least 1 hour',w.length>=3&&span>=55*60e3,w.length?Math.round(span/60e3)+' min logged':'no data']];
+ $('pattern').innerHTML=checks.map(c=>`<li class="${c[1]?'ok':''}"><span class="dot">${c[1]?'✓':''}</span>${c[0]}<em>${c[2]}</em></li>`).join('');
+ const met=checks.filter(c=>c[1]).length;
+ $('verdict').textContent=met===3?'Pattern met in the last hour: contact your midwife or hospital.':met+' of 3 met in the last hour.';
+ $('verdict').className='verdict'+(met===3?' met':'');
+
+ const rows=[];let lastDay='';
+ for(let k=n-1;k>=0;k--){
+  const i=items[k],iv=k>0?clock(i.start-items[k-1].start):'-';
+  const d=day(i.start);
+  if(d!==lastDay){lastDay=d;rows.push(`<tr><td colspan="5" style="color:var(--mute);font-size:14px;padding-top:16px">${d===day(now)?'Today':new Date(i.start).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})}</td></tr>`)}
+  rows.push(`<tr><td>${hm(i.start)}</td><td class="n">${dur(i.end-i.start)}</td><td class="n">${iv}</td><td><div class="chips">${['mild','moderate','strong'].map(x=>`<button type="button" class="chip" data-id="${i.id}" data-int="${x}" aria-pressed="${i.int===x}">${x}</button>`).join('')}</div></td><td class="n"><button type="button" class="x" data-del="${i.id}" aria-label="Delete contraction at ${hm(i.start)}">×</button></td></tr>`);
+ }
+ $('rows').innerHTML=n?rows.join(''):'<tr><td colspan="5" class="empty">No contractions logged yet. Tap the big button when one starts.</td></tr>';
+ drawTl();tick();
+}
+
+const tlEl=$('tl');
+function drawTl(){
+ const W=tlEl.clientWidth,H=tlEl.clientHeight;if(!W)return;
+ const now=Date.now(),t0=now-7200e3,x=t=>16+(W-32)*(t-t0)/7200e3;
+ let s='';
+ for(let m=0;m<=120;m+=30){const xx=x(now-m*60e3);s+=`<line x1="${xx}" x2="${xx}" y1="18" y2="${H-26}" stroke="var(--line)"/><text x="${xx}" y="${H-8}" font-size="12" fill="var(--mute)" text-anchor="middle">${m?'-'+m+'m':'now'}</text>`}
+ for(const i of items)if(i.end>t0)s+=`<rect x="${x(Math.max(i.start,t0))}" y="26" width="${Math.max(3,x(i.end)-x(Math.max(i.start,t0)))}" height="${H-60}" rx="3" fill="var(--rose)"/>`;
+ if(active)s+=`<rect x="${x(Math.max(active,t0))}" y="26" width="${Math.max(3,x(now)-x(Math.max(active,t0)))}" height="${H-60}" rx="3" fill="var(--teal)"/>`;
+ tlEl.innerHTML=s;
+}
+const ro=new ResizeObserver(drawTl);ro.observe(tlEl);
+
+function toast(msg,label,fn){
+ $('toastMsg').textContent=msg;$('toastBtn').textContent=label;toastFn=fn;$('toast').style.display='flex';
+ clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').style.display='none';toastFn=null},6000);
+}
+$('toastBtn').onclick=()=>{const f=toastFn;$('toast').style.display='none';toastFn=null;if(f)f()};
+
+$('go').onclick=()=>{
+ const now=Date.now();
+ if(!active){active=now}
+ else{if(now-active>=1000)items.push({id:'c'+active,start:active,end:now,int:''});active=null}
+ save();render();
+};
+$('rows').onclick=e=>{
+ const c=e.target.closest('.chip'),d=e.target.closest('[data-del]');
+ if(c){const i=items.find(i=>i.id===c.dataset.id);if(i){i.int=i.int===c.dataset.int?'':c.dataset.int;save();render()}}
+ if(d){const k=items.findIndex(i=>i.id===d.dataset.del);if(k<0)return;const [gone]=items.splice(k,1);save();render();
+  toast('Contraction deleted','Undo',()=>{items.push(gone);items=clean(items);save();render()})}
+};
+$('clear').onclick=()=>{
+ if(!items.length&&!active)return;
+ const prev={items:items.slice(),active};items=[];active=null;save();render();
+ toast('Log cleared','Undo',()=>{items=prev.items;active=prev.active;save();render()});
+};
+$('copy').onclick=async()=>{
+ const txt='Contractions\n'+items.map((i,k)=>`${new Date(i.start).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}  lasted ${dur(i.end-i.start)}${k?'  interval '+clock(i.start-items[k-1].start):''}${i.int?'  '+i.int:''}`).join('\n');
+ try{await navigator.clipboard.writeText(txt);toast('Log copied','OK',null)}catch(e){toast('Copy was blocked by the browser','OK',null)}
+};
+
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+render();setInterval(tick,250);setInterval(render,30e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+
+}
+</script>
+</body>
+</html>
